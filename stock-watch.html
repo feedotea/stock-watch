@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>個股買點觀測</title>
+<meta name="theme-color" content="#1A1A17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="買點觀測">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Crect width='180' height='180' fill='%231A1A17'/%3E%3Ctext x='90' y='118' font-family='Arial Narrow,sans-serif' font-size='96' font-weight='700' fill='%23B23A28' text-anchor='middle'%3E章%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' fill='%231A1A17'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-size='36' font-weight='700' fill='%23B23A28' text-anchor='middle'%3E章%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#EEEBE2; --card:#FAF8F2; --ink:#1A1A17; --sub:#6E6C64;
+    --line:#CDC9BF; --hair:#DED9CD; --act:#B23A28; --watch:#8A6D2F;
+    --wait:#6E6C64; --up:#B23A28; --down:#2E7D5B;
+    --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+    --cond:"Arial Narrow","Helvetica Neue",ui-sans-serif,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;background:var(--paper);color:var(--ink);}
+  body{padding:20px 14px 40px;font-family:var(--mono);}
+  .wrap{max-width:540px;margin:0 auto;}
+  input{font-family:var(--mono);color:var(--ink);background:transparent;border:none;outline:none;}
+  input[type=number]{-moz-appearance:textfield;}
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--act);outline-offset:2px;}
+  .tnum{font-variant-numeric:tabular-nums;}
+
+  header.mast{border-top:3px solid var(--ink);border-bottom:1px solid var(--ink);padding:8px 0;margin-bottom:6px;
+    display:flex;justify-content:space-between;align-items:baseline;}
+  .mast h1{font-family:var(--cond);font-size:26px;font-weight:700;letter-spacing:.02em;margin:0;}
+  .mast .k{font-size:10px;letter-spacing:.14em;color:var(--sub);}
+  .lede{font-size:10.5px;line-height:1.5;color:var(--sub);margin:0 0 16px;}
+
+  .card{background:var(--card);border:1px solid var(--line);margin-bottom:18px;}
+  .chd{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px 8px;border-bottom:1px solid var(--hair);}
+  .nm{font-family:var(--cond);font-size:22px;font-weight:700;letter-spacing:.01em;line-height:1;}
+  .cd{font-size:11px;color:var(--sub);letter-spacing:.12em;margin-top:3px;}
+  .stamp{transform:rotate(-7deg);border:2px solid var(--wait);color:var(--wait);padding:4px 9px;border-radius:3px;
+    text-align:center;flex-shrink:0;box-shadow:0 0 0 1px currentColor inset;min-width:66px;}
+  .stamp .lb{font-size:8px;letter-spacing:.16em;}
+  .stamp .vd{font-family:var(--cond);font-size:17px;font-weight:700;letter-spacing:.02em;line-height:1.05;}
+
+  .pricebar{padding:12px 14px 6px;display:flex;gap:14px;align-items:flex-end;}
+  .pf{display:flex;flex-direction:column;gap:2px;}
+  .pf.big{flex:1;}
+  .pf .cap{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);}
+  .pf.big input{font-size:34px;font-weight:500;border-bottom:2px solid var(--ink);padding:0 0 2px;width:100%;}
+  .pf.sm input{font-size:16px;border-bottom:1.5px solid var(--line);padding:2px 0;width:88px;}
+  .chg{font-size:12px;font-weight:600;padding:2px 0 0;height:16px;}
+
+  .note{padding:8px 14px 10px;font-size:12px;line-height:1.55;margin:0;}
+  .body{padding:0 14px 14px;}
+  .lrow{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--hair);}
+  .lrow .ln{font-size:11.5px;color:var(--sub);letter-spacing:.03em;}
+  .lrow .rt{display:flex;gap:12px;align-items:baseline;}
+  .lrow .lv{font-size:13px;}
+  .lrow .ds{font-size:12px;width:52px;text-align:right;}
+
+  .confirm{margin-top:10px;padding-top:8px;border-top:1px solid var(--hair);}
+  .confirm .h{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin-bottom:4px;}
+  .tg{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;user-select:none;}
+  .tg .bx{width:16px;height:16px;flex-shrink:0;border-radius:2px;border:1.5px solid var(--line);
+    color:var(--card);font-size:11px;line-height:13px;text-align:center;}
+  .tg.on .bx{border-color:var(--act);background:var(--act);}
+  .tg .tl{font-size:11.5px;color:var(--sub);}
+  .tg.on .tl{color:var(--ink);}
+
+  details{margin-top:10px;}
+  summary{font-size:10.5px;color:var(--sub);cursor:pointer;}
+  .edit{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap;}
+  .ef{display:flex;flex-direction:column;gap:3px;flex:1;min-width:96px;}
+  .ef .cap{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);}
+  .ef input{font-size:15px;border-bottom:1.5px solid var(--line);padding:3px 0;width:100%;}
+
+  .warn{font-size:11px;color:var(--act);font-weight:600;margin-top:8px;min-height:14px;}
+
+  .loghd{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:8px;border-top:1px solid var(--hair);}
+  .loghd .h{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);}
+  .btn{font-size:10.5px;letter-spacing:.05em;background:transparent;border:1px solid var(--line);padding:4px 8px;cursor:pointer;color:var(--ink);}
+  .btn.solid{background:var(--ink);color:var(--card);border-color:var(--ink);}
+  .logrow{display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:3px 0;color:var(--sub);}
+  .logrow .x{cursor:pointer;color:var(--line);padding:0 2px;}
+  .spark{margin-top:6px;}
+
+  .plan{background:var(--ink);color:var(--card);padding:14px;margin-bottom:16px;}
+  .plan .t{font-family:var(--cond);font-size:19px;font-weight:700;letter-spacing:.02em;margin-bottom:2px;}
+  .plan .s{font-size:10px;color:#B7B3A8;letter-spacing:.05em;margin-bottom:12px;}
+  .seg{display:flex;gap:8px;margin-bottom:12px;}
+  .seg button{flex:1;padding:7px 0;font-family:var(--cond);font-size:15px;font-weight:700;cursor:pointer;
+    background:transparent;color:var(--card);border:1px solid var(--card);}
+  .seg button.on{background:var(--card);color:var(--ink);}
+  .prow{display:flex;gap:18px;margin-bottom:14px;}
+  .pin{display:flex;flex-direction:column;gap:3px;}
+  .pin .cap{font-size:10px;letter-spacing:.08em;color:#B7B3A8;}
+  .pin input{font-size:17px;color:var(--card);border-bottom:1.5px solid var(--card);padding:3px 0;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;border-top:1px solid #3A3A34;padding-top:12px;}
+  .st .cap{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#B7B3A8;margin-bottom:2px;}
+  .st .v{font-size:18px;font-weight:500;}
+  .st .v.acc{color:#E8A87C;}
+  .planNote{font-size:10px;color:#B7B3A8;margin-top:10px;line-height:1.5;}
+
+  .foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+  .foot label{display:flex;align-items:center;gap:6px;}
+  .foot .cap{font-size:10px;color:var(--sub);letter-spacing:.06em;}
+  .foot input[type=date]{font-size:11px;border:1px solid var(--line);padding:3px 5px;}
+  .stale{color:var(--act);font-weight:600;}
+  .disc{font-size:9.5px;line-height:1.6;color:var(--sub);margin-top:16px;border-top:1px solid var(--hair);padding-top:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast"><h1>個股買點觀測</h1><span class="k">TECH · WATCH</span></header>
+  <p class="lede">手動輸入現價 → 對照技術關卡 → 蓋出買點判斷章。均線關卡每天會變，請定期更新。非投資建議。</p>
+
+  <!-- ==== 聯發科 ==== -->
+  <section class="card" data-k="mtk">
+    <div class="chd">
+      <div><div class="nm">聯發科</div><div class="cd">2454.TW</div></div>
+      <div class="stamp" id="mtk-stamp"><div class="lb">訊號</div><div class="vd">—</div></div>
+    </div>
+    <div class="pricebar">
+      <div class="pf big"><span class="cap">現價 · 手動輸入</span><input type="number" inputmode="decimal" id="mtk-price"><span class="chg tnum" id="mtk-chg"></span></div>
+      <div class="pf sm"><span class="cap">昨收</span><input type="number" inputmode="decimal" id="mtk-prev"></div>
+    </div>
+    <p class="note" id="mtk-note"></p>
+    <div class="body">
+      <div class="lrow"><span class="ln">月線 MA20（突破參考）</span><span class="rt"><span class="lv tnum" id="mtk-ma20v"></span><span class="ds tnum" id="mtk-ma20d"></span></span></div>
+      <div class="lrow"><span class="ln">布林下軌（搶反彈參考）</span><span class="rt"><span class="lv tnum" id="mtk-bbv"></span><span class="ds tnum" id="mtk-bbd"></span></span></div>
+      <div class="confirm">
+        <div class="h">人工確認（股價看不出的條件）</div>
+        <div class="tg" data-tg="mtk.volDry"><span class="bx"></span><span class="tl">下軌出現量縮止跌（長下影／爆量止穩）</span></div>
+        <div class="tg" data-tg="mtk.volBreak"><span class="bx"></span><span class="tl">突破月線時帶量</span></div>
+      </div>
+      <div class="warn" id="mtk-warn"></div>
+      <details>
+        <summary>編輯關卡數字</summary>
+        <div class="edit">
+          <label class="ef"><span class="cap">月線 MA20</span><input type="number" inputmode="decimal" id="mtk-ma20"></label>
+          <label class="ef"><span class="cap">布林下軌</span><input type="number" inputmode="decimal" id="mtk-bb"></label>
+          <label class="ef"><span class="cap">停損價</span><input type="number" inputmode="decimal" id="mtk-stop"></label>
+        </div>
+      </details>
+      <div class="loghd"><span class="h">看盤記錄</span><button class="btn solid" data-log="mtk">記錄現價</button></div>
+      <div id="mtk-spark" class="spark"></div>
+      <div id="mtk-log"></div>
+    </div>
+  </section>
+
+  <!-- ==== 台積電 ==== -->
+  <section class="card" data-k="tsmc">
+    <div class="chd">
+      <div><div class="nm">台積電</div><div class="cd">2330.TW</div></div>
+      <div class="stamp" id="tsmc-stamp"><div class="lb">訊號</div><div class="vd">—</div></div>
+    </div>
+    <div class="pricebar">
+      <div class="pf big"><span class="cap">現價 · 手動輸入</span><input type="number" inputmode="decimal" id="tsmc-price"><span class="chg tnum" id="tsmc-chg"></span></div>
+      <div class="pf sm"><span class="cap">昨收</span><input type="number" inputmode="decimal" id="tsmc-prev"></div>
+    </div>
+    <p class="note" id="tsmc-note"></p>
+    <div class="body">
+      <div class="lrow"><span class="ln">月線 MA20（回檔支撐）</span><span class="rt"><span class="lv tnum" id="tsmc-ma20v"></span><span class="ds tnum" id="tsmc-ma20d"></span></span></div>
+      <div class="lrow"><span class="ln">季線 MA60（深回檔／布局）</span><span class="rt"><span class="lv tnum" id="tsmc-ma60v"></span><span class="ds tnum" id="tsmc-ma60d"></span></span></div>
+      <div class="confirm">
+        <div class="h">人工確認</div>
+        <div class="tg" data-tg="tsmc.bull"><span class="bx"></span><span class="tl">均線仍多頭排列（月＞季＞半年線且向上）</span></div>
+      </div>
+      <div class="warn" id="tsmc-warn"></div>
+      <details>
+        <summary>編輯關卡數字</summary>
+        <div class="edit">
+          <label class="ef"><span class="cap">月線 MA20</span><input type="number" inputmode="decimal" id="tsmc-ma20"></label>
+          <label class="ef"><span class="cap">季線 MA60</span><input type="number" inputmode="decimal" id="tsmc-ma60"></label>
+          <label class="ef"><span class="cap">停損價</span><input type="number" inputmode="decimal" id="tsmc-stop"></label>
+        </div>
+      </details>
+      <div class="loghd"><span class="h">看盤記錄</span><button class="btn solid" data-log="tsmc">記錄現價</button></div>
+      <div id="tsmc-spark" class="spark"></div>
+      <div id="tsmc-log"></div>
+    </div>
+  </section>
+
+  <!-- ==== 分批計畫 ==== -->
+  <section class="plan">
+    <div class="t">分批計畫器</div>
+    <div class="s">放棄猜最低點，用紀律分散進場</div>
+    <div class="seg">
+      <button data-target="mtk">聯發科</button>
+      <button data-target="tsmc">台積電</button>
+    </div>
+    <div class="prow">
+      <label class="pin" style="flex:2"><span class="cap">總預算 NT$</span><input type="number" inputmode="numeric" id="pl-budget" class="tnum"></label>
+      <label class="pin" style="flex:1"><span class="cap">分幾批</span><input type="number" inputmode="numeric" id="pl-batches" class="tnum"></label>
+    </div>
+    <div class="grid">
+      <div class="st"><div class="cap">每批金額</div><div class="v tnum" id="pl-per"></div></div>
+      <div class="st"><div class="cap">每批可買零股</div><div class="v acc tnum" id="pl-shares"></div></div>
+      <div class="st"><div class="cap">全數買進共計</div><div class="v tnum" id="pl-total"></div></div>
+      <div class="st"><div class="cap">約動用資金</div><div class="v tnum" id="pl-used"></div></div>
+    </div>
+    <div class="planNote" id="pl-note"></div>
+  </section>
+
+  <!-- ==== 頁尾 ==== -->
+  <div class="foot">
+    <label><span class="cap">資料更新日</span><input type="date" id="updated"><span class="cap stale" id="stale"></span></label>
+    <div style="display:flex;gap:12px;align-items:center;">
+      <span class="cap" id="saved">自動儲存</span>
+      <button class="btn" id="reset">重設</button>
+    </div>
+  </div>
+  <div class="autobar" style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);background:var(--card);padding:12px 14px;margin-top:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <div style="font-family:var(--cond);font-size:17px;font-weight:700;">自動帶入</div>
+        <div class="cap" id="auto-status" style="margin-top:2px;">尚未連線</div>
+      </div>
+      <button class="btn solid" id="auto-btn">立即更新</button>
+    </div>
+    <label style="display:flex;flex-direction:column;gap:3px;">
+      <span class="cap">資料來源網址（Python 服務）</span>
+      <input id="auto-api" type="text" spellcheck="false" style="font-size:12px;border-bottom:1.5px solid var(--line);padding:3px 0;width:100%;">
+    </label>
+    <div class="cap" style="line-height:1.5;">開啟時會自動嘗試連線；連不到就維持手動輸入。價格、月線、季線、布林下軌都會一起帶入。</div>
+  </div>
+
+  <p class="disc">技術指標描述的是過去、不能預測未來。此工具僅整理判斷條件輔助你的紀律，不構成投資建議，盈虧自負。聯發科屬題材推動、獲利未成長，技術支撐易受消息面破壞，訊號可靠度打折。</p>
+</div>
+
+<script>
+"use strict";
+const KEY="stockwatch:v2";
+const DEFAULT_API="http://localhost:8787/quotes";
+const DEFAULTS={
+  mtk:{price:3865,prev:3925,ma20:4236,bb:3818,stop:4000,volDry:false,volBreak:false,log:[]},
+  tsmc:{price:2400,prev:2440,ma20:2430,ma60:2280,stop:0,bull:true,log:[]},
+  plan:{budget:700000,batches:4,target:"mtk"},
+  updated:""
+};
+let S=load()||JSON.parse(JSON.stringify(DEFAULTS));
+
+function load(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null;}catch(e){return null;}}
+let saveTimer=null;
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+  const el=document.getElementById("saved");
+  el.textContent="已儲存 ✓";el.style.color="var(--act)";
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{el.textContent="自動儲存";el.style.color="var(--sub)";},1200);
+}
+const fmt=n=>isFinite(n)?Number(n).toLocaleString("en-US"):"—";
+const num=v=>v===""||v==null?0:Number(v);
+
+/* ---- signal logic ---- */
+function mtkSignal(s){
+  const{price,ma20,bb,volDry,volBreak}=s;
+  if(price<=bb) return volDry
+    ?{stamp:"可搶反彈",tone:"act",note:"觸及布林下軌，且你已確認量縮止跌。短線搶反彈區——僅適合小量、先設好停損。"}
+    :{stamp:"等止跌",tone:"watch",note:"已到布林下軌，但尚未確認量縮止跌。接刀風險高，等長下影、爆量止穩再動作。"};
+  if(price>=ma20) return volBreak
+    ?{stamp:"突破買點",tone:"act",note:"站上月線且你已確認帶量。趨勢轉強，可分批進場。"}
+    :{stamp:"假突破警戒",tone:"watch",note:"站上月線但未帶量。當心假突破，等帶量站穩再動作。"};
+  return{stamp:"通道整理",tone:"wait",note:"介於下軌與月線之間、下降通道未破。不宜追價，等靠近下軌或帶量突破月線。"};
+}
+function tsmcSignal(s){
+  const{price,ma20,ma60,bull}=s;
+  const dev=((price-ma20)/ma20)*100;
+  if(!bull) return{stamp:"轉弱觀望",tone:"watch",note:"你已標記多頭排列被破壞，回檔買點邏輯失效。等重新站上均線再說。"};
+  if(price<=ma60*1.02) return{stamp:"分批布局",tone:"act",note:"回檔到季線附近、多頭排列仍在。較深的回檔買點，適合分批承接。"};
+  if(price<=ma20*1.03) return{stamp:"回檔買點",tone:"act",note:"回測月線支撐、多頭排列健康。趨勢中的回檔買點，可分批進場。"};
+  if(dev>=8) return{stamp:"追高勿追",tone:"watch",note:"乖離月線 +"+dev.toFixed(1)+"%，短線偏高。等回檔到月線附近再考慮。"};
+  return{stamp:"區間持有",tone:"wait",note:"均線上方正常運行。續抱，或等回檔到月線附近加碼。"};
+}
+const toneCol=t=>t==="act"?"var(--act)":t==="watch"?"var(--watch)":"var(--wait)";
+function distTxt(price,lv){const d=((price-lv)/lv)*100;return(d>=0?"+":"")+d.toFixed(1)+"%";}
+function distCol(price,lv){return price>=lv?"var(--up)":"var(--wait)";}
+
+/* ---- change badge ---- */
+function setChange(id,price,prev){
+  const el=document.getElementById(id);
+  if(!prev||!price){el.textContent="";return;}
+  const d=price-prev, pct=(d/prev)*100;
+  const up=d>0,dn=d<0;
+  const arrow=up?"▲":dn?"▼":"—";
+  el.textContent=arrow+" "+(d>0?"+":"")+d.toFixed(2)+"（"+(pct>0?"+":"")+pct.toFixed(2)+"%）";
+  el.style.color=up?"var(--up)":dn?"var(--down)":"var(--sub)";
+}
+
+/* ---- stamp ---- */
+function setStamp(id,sig){
+  const el=document.getElementById(id);
+  el.style.color=toneCol(sig.tone);
+  el.querySelector(".vd").textContent=sig.stamp;
+}
+
+/* ---- sparkline ---- */
+function spark(id,log){
+  const el=document.getElementById(id);
+  const pts=log.slice(-12).map(e=>e.price).filter(isFinite);
+  if(pts.length<2){el.innerHTML="";return;}
+  const w=140,h=30,pad=2;
+  const min=Math.min(...pts),max=Math.max(...pts),rng=(max-min)||1;
+  const step=(w-pad*2)/(pts.length-1);
+  const coords=pts.map((p,i)=>[pad+i*step, h-pad-((p-min)/rng)*(h-pad*2)]);
+  const d=coords.map((c,i)=>(i?"L":"M")+c[0].toFixed(1)+" "+c[1].toFixed(1)).join(" ");
+  const last=coords[coords.length-1];
+  el.innerHTML='<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'
+    +'<path d="'+d+'" fill="none" stroke="var(--ink)" stroke-width="1.2"/>'
+    +'<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="2" fill="var(--act)"/></svg>';
+}
+
+/* ---- log list ---- */
+function renderLog(k){
+  const el=document.getElementById(k+"-log");
+  const log=S[k].log;
+  if(!log.length){el.innerHTML='<div class="logrow" style="color:var(--line)">尚無記錄</div>';return;}
+  el.innerHTML=log.slice().reverse().slice(0,6).map((e,i)=>{
+    const realIdx=log.length-1-i;
+    return '<div class="logrow"><span>'+e.date+'</span><span class="tnum">$'+fmt(e.price)
+      +' <span class="x" data-del="'+k+':'+realIdx+'">✕</span></span></div>';
+  }).join("");
+}
+
+/* ---- warnings ---- */
+function setWarn(k){
+  const el=document.getElementById(k+"-warn");
+  const s=S[k];
+  if(s.stop&&s.price&&s.price<=s.stop){
+    el.textContent="⚠ 已跌破停損價 $"+fmt(s.stop)+"，若持有請依紀律執行。";
+  }else{el.textContent="";}
+}
+
+/* ---- stale check ---- */
+function checkStale(){
+  const el=document.getElementById("stale");
+  if(!S.updated){el.textContent="· 尚未設定，請更新關卡";return;}
+  const days=(Date.now()-new Date(S.updated).getTime())/86400000;
+  el.textContent=days>7?("· 已 "+Math.floor(days)+" 天未更新關卡"):"";
+}
+
+/* ---- full refresh (no input rebuild) ---- */
+function refresh(){
+  const m=S.mtk,t=S.tsmc;
+  const mSig=mtkSignal(m),tSig=tsmcSignal(t);
+  setStamp("mtk-stamp",mSig);document.getElementById("mtk-note").textContent=mSig.note;
+  setStamp("tsmc-stamp",tSig);document.getElementById("tsmc-note").textContent=tSig.note;
+
+  document.getElementById("mtk-ma20v").textContent=fmt(m.ma20);
+  document.getElementById("mtk-ma20d").textContent=distTxt(m.price,m.ma20);
+  document.getElementById("mtk-ma20d").style.color=distCol(m.price,m.ma20);
+  document.getElementById("mtk-bbv").textContent=fmt(m.bb);
+  document.getElementById("mtk-bbd").textContent=distTxt(m.price,m.bb);
+  document.getElementById("mtk-bbd").style.color=distCol(m.price,m.bb);
+
+  document.getElementById("tsmc-ma20v").textContent=fmt(t.ma20);
+  document.getElementById("tsmc-ma20d").textContent=distTxt(t.price,t.ma20);
+  document.getElementById("tsmc-ma20d").style.color=distCol(t.price,t.ma20);
+  document.getElementById("tsmc-ma60v").textContent=fmt(t.ma60);
+  document.getElementById("tsmc-ma60d").textContent=distTxt(t.price,t.ma60);
+  document.getElementById("tsmc-ma60d").style.color=distCol(t.price,t.ma60);
+
+  setChange("mtk-chg",m.price,m.prev);
+  setChange("tsmc-chg",t.price,t.prev);
+  setWarn("mtk");setWarn("tsmc");
+  refreshPlan();checkStale();
+}
+
+function refreshPlan(){
+  const p=S.plan;
+  const price=p.target==="mtk"?S.mtk.price:S.tsmc.price;
+  const per=p.budget/(p.batches||1);
+  const spb=price>0?Math.floor(per/price):0;
+  const total=spb*p.batches;
+  const used=spb*price*p.batches;
+  const allIn=price>0?Math.floor(p.budget/price):0;
+  document.getElementById("pl-per").textContent="$"+fmt(Math.round(per));
+  document.getElementById("pl-shares").textContent=fmt(spb)+" 股";
+  document.getElementById("pl-total").textContent=fmt(total)+" 股";
+  document.getElementById("pl-used").textContent="$"+fmt(Math.round(used));
+  document.getElementById("pl-note").textContent="以現價 $"+fmt(price)+" 估算。若一次全押可買 "+fmt(allIn)
+    +" 股。台股零股為整股交易、另有手續費，實際以券商為準。";
+  document.querySelectorAll(".seg button").forEach(b=>{
+    b.classList.toggle("on",b.dataset.target===p.target);
+  });
+}
+
+/* ---- bind inputs once ---- */
+function bindNum(id,path){
+  const el=document.getElementById(id);
+  const [k,f]=path.split(".");
+  el.value=f?S[k][f]:S[k];
+  el.addEventListener("input",()=>{
+    const v=el.value===""?"":Number(el.value);
+    if(f)S[k][f]=v;else S[k]=v;
+    save();refresh();
+  });
+}
+function initToggles(){
+  document.querySelectorAll(".tg").forEach(tg=>{
+    const [k,f]=tg.dataset.tg.split(".");
+    const sync=()=>{tg.classList.toggle("on",!!S[k][f]);tg.querySelector(".bx").textContent=S[k][f]?"✓":"";};
+    sync();
+    tg.addEventListener("click",()=>{S[k][f]=!S[k][f];sync();save();refresh();});
+  });
+}
+
+function todayStr(){
+  const d=new Date();
+  return d.getFullYear()+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0");
+}
+
+/* ---- 自動帶入：把 S 的值寫回輸入框（不覆蓋正在編輯的欄位） ---- */
+function syncInputs(){
+  const map={
+    "mtk-price":S.mtk.price,"mtk-prev":S.mtk.prev,"mtk-ma20":S.mtk.ma20,"mtk-bb":S.mtk.bb,"mtk-stop":S.mtk.stop,
+    "tsmc-price":S.tsmc.price,"tsmc-prev":S.tsmc.prev,"tsmc-ma20":S.tsmc.ma20,"tsmc-ma60":S.tsmc.ma60,"tsmc-stop":S.tsmc.stop,
+    "pl-budget":S.plan.budget,"pl-batches":S.plan.batches,"updated":S.updated
+  };
+  for(const id in map){const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=map[id];}
+}
+
+async function fetchQuotes(silent){
+  const status=document.getElementById("auto-status");
+  const api=(document.getElementById("auto-api").value||DEFAULT_API).trim();
+  if(!silent){status.textContent="更新中…";status.style.color="var(--sub)";}
+  try{
+    const r=await fetch(api,{cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const d=await r.json();
+    const a=d.stocks&&d.stocks["2454"], b=d.stocks&&d.stocks["2330"];
+    if(a){if(a.price!=null)S.mtk.price=a.price;if(a.prev!=null)S.mtk.prev=a.prev;if(a.ma20!=null)S.mtk.ma20=a.ma20;if(a.bbLower!=null)S.mtk.bb=a.bbLower;}
+    if(b){if(b.price!=null)S.tsmc.price=b.price;if(b.prev!=null)S.tsmc.prev=b.prev;if(b.ma20!=null)S.tsmc.ma20=b.ma20;if(b.ma60!=null)S.tsmc.ma60=b.ma60;}
+    if(d.updated)S.updated=d.updated.slice(0,10);
+    save();syncInputs();refresh();
+    status.textContent="已更新 "+(d.updated?d.updated.replace("T"," ").slice(0,16):"");
+    status.style.color="var(--act)";
+  }catch(e){
+    status.textContent=silent?"手動模式（未連到服務）":"更新失敗："+e.message+"，請確認 Python 服務已啟動";
+    status.style.color="var(--sub)";
+  }
+}
+
+function init(){
+  // stocks
+  ["mtk","tsmc"].forEach(k=>{
+    bindNum(k+"-price",k+".price");
+    bindNum(k+"-prev",k+".prev");
+  });
+  bindNum("mtk-ma20","mtk.ma20");bindNum("mtk-bb","mtk.bb");bindNum("mtk-stop","mtk.stop");
+  bindNum("tsmc-ma20","tsmc.ma20");bindNum("tsmc-ma60","tsmc.ma60");bindNum("tsmc-stop","tsmc.stop");
+  bindNum("pl-budget","plan.budget");bindNum("pl-batches","plan.batches");
+  initToggles();
+
+  // planner target
+  document.querySelectorAll(".seg button").forEach(b=>{
+    b.addEventListener("click",()=>{S.plan.target=b.dataset.target;save();refreshPlan();});
+  });
+
+  // log buttons
+  document.querySelectorAll("[data-log]").forEach(b=>{
+    b.addEventListener("click",()=>{
+      const k=b.dataset.log;const price=S[k].price;
+      if(!price)return;
+      S[k].log.push({date:todayStr(),price});
+      if(S[k].log.length>60)S[k].log=S[k].log.slice(-60);
+      save();renderLog(k);spark(k+"-spark",S[k].log);
+    });
+  });
+  // delete log (event delegation)
+  ["mtk","tsmc"].forEach(k=>{
+    document.getElementById(k+"-log").addEventListener("click",e=>{
+      const d=e.target.dataset.del;if(!d)return;
+      const [kk,idx]=d.split(":");
+      S[kk].log.splice(Number(idx),1);
+      save();renderLog(kk);spark(kk+"-spark",S[kk].log);
+    });
+  });
+
+  // updated date
+  const up=document.getElementById("updated");
+  up.value=S.updated;
+  up.addEventListener("input",()=>{S.updated=up.value;save();checkStale();});
+
+  // reset
+  document.getElementById("reset").addEventListener("click",()=>{
+    if(confirm("重設所有數字為預設值？（記錄也會清除）")){
+      S=JSON.parse(JSON.stringify(DEFAULTS));
+      save();location.reload();
+    }
+  });
+
+  // 自動帶入
+  const apiEl=document.getElementById("auto-api");
+  apiEl.value=localStorage.getItem("sw_api")||DEFAULT_API;
+  apiEl.addEventListener("input",()=>localStorage.setItem("sw_api",apiEl.value));
+  document.getElementById("auto-btn").addEventListener("click",()=>fetchQuotes(false));
+
+  // initial paint
+  renderLog("mtk");spark("mtk-spark",S.mtk.log);
+  renderLog("tsmc");spark("tsmc-spark",S.tsmc.log);
+  refresh();
+  fetchQuotes(true);   // 開啟時靜默嘗試自動更新
+}
+document.addEventListener("DOMContentLoaded",init);
+</script>
+</body>
+</html>
