@@ -62,7 +62,6 @@
   .ef .cap{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);}
   .ef input{font-size:15px;border-bottom:1.5px solid var(--line);padding:3px 0;width:100%;}
 
-  .warn{font-size:11px;color:var(--act);font-weight:600;margin-top:8px;min-height:14px;}
 
   .loghd{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:8px;border-top:1px solid var(--hair);}
   .loghd .h{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);}
@@ -134,13 +133,11 @@
     <div class="body">
       <div class="lrow"><span class="ln">月線 MA20（突破參考）</span><span class="rt"><span class="lv tnum" id="mtk-ma20v"></span><span class="ds tnum" id="mtk-ma20d"></span></span></div>
       <div class="lrow"><span class="ln">布林下軌（搶反彈參考）</span><span class="rt"><span class="lv tnum" id="mtk-bbv"></span><span class="ds tnum" id="mtk-bbd"></span></span></div>
-      <div class="warn" id="mtk-warn"></div>
       <details>
         <summary>編輯關卡數字</summary>
         <div class="edit">
           <label class="ef"><span class="cap">月線 MA20</span><input type="number" inputmode="decimal" id="mtk-ma20"></label>
           <label class="ef"><span class="cap">布林下軌</span><input type="number" inputmode="decimal" id="mtk-bb"></label>
-          <label class="ef"><span class="cap">停損價</span><input type="number" inputmode="decimal" id="mtk-stop"></label>
         </div>
       </details>
       <div class="rr">
@@ -155,7 +152,7 @@
         </div>
         <div class="rrfill">
           <button class="btn mini" data-fill="mtk:buy">帶現價</button>
-          <button class="btn mini" data-fill="mtk:stop">帶停損</button>
+          <button class="btn mini" data-fill="mtk:cost">帶成本價</button>
           <button class="btn mini" data-fill="mtk:ma">帶月線當目標</button>
         </div>
         <div class="rrout" id="mtk-rrout"></div>
@@ -165,7 +162,9 @@
         <div class="rrin">
           <label class="ef"><span class="cap">持有成本</span><input type="number" inputmode="decimal" id="mtk-cost"></label>
           <label class="ef"><span class="cap">股數</span><input type="number" inputmode="numeric" id="mtk-qty"></label>
+          <label class="ef"><span class="cap">回檔 % 出場</span><input type="number" inputmode="decimal" id="mtk-trail"></label>
         </div>
+        <div class="rrfill"><button class="btn mini" id="mtk-resetpeak">重設最高價（開新單時按）</button></div>
         <div class="rrout" id="mtk-pos"></div>
       </div>
       <div class="loghd"><span class="h">看盤記錄</span><button class="btn solid" data-log="mtk">記錄現價</button></div>
@@ -191,13 +190,11 @@
     <div class="body">
       <div class="lrow"><span class="ln">月線 MA20（回檔支撐）</span><span class="rt"><span class="lv tnum" id="tsmc-ma20v"></span><span class="ds tnum" id="tsmc-ma20d"></span></span></div>
       <div class="lrow"><span class="ln">季線 MA60（深回檔／布局）</span><span class="rt"><span class="lv tnum" id="tsmc-ma60v"></span><span class="ds tnum" id="tsmc-ma60d"></span></span></div>
-      <div class="warn" id="tsmc-warn"></div>
       <details>
         <summary>編輯關卡數字</summary>
         <div class="edit">
           <label class="ef"><span class="cap">月線 MA20</span><input type="number" inputmode="decimal" id="tsmc-ma20"></label>
           <label class="ef"><span class="cap">季線 MA60</span><input type="number" inputmode="decimal" id="tsmc-ma60"></label>
-          <label class="ef"><span class="cap">停損價</span><input type="number" inputmode="decimal" id="tsmc-stop"></label>
         </div>
       </details>
       <div class="loghd"><span class="h">看盤記錄</span><button class="btn solid" data-log="tsmc">記錄現價</button></div>
@@ -273,8 +270,8 @@
 const KEY="stockwatch:v2";
 const DEFAULT_API="http://localhost:8787/quotes";
 const DEFAULTS={
-  mtk:{price:3865,prev:3925,ma20:4236,bb:3818,stop:3800,rbuy:3865,rstop:3800,rtgt:4236,trade:100000,cost:0,qty:0,log:[]},
-  tsmc:{price:2400,prev:2440,ma20:2430,ma60:2280,stop:2280,log:[]},
+  mtk:{price:3865,prev:3925,ma20:4236,bb:3818,rbuy:3865,rstop:3800,rtgt:4236,trade:100000,cost:0,qty:0,trail:8,peak:0,log:[]},
+  tsmc:{price:2400,prev:2440,ma20:2430,ma60:2280,log:[]},
   plan:{budget:700000,batches:5,target:"tsmc",start:0,step:4,vol:2},
   updated:""
 };
@@ -295,6 +292,18 @@ function save(){
 const fmt=n=>isFinite(n)?Number(n).toLocaleString("en-US"):"—";
 const num=v=>v===""||v==null?0:Number(v);
 
+/* ---- 追蹤停損：停損跟著最高價往上走 ---- */
+function trailStop(){
+  const s=S.mtk;
+  if(!s.cost||!s.qty){return null;}
+  if(s.price>s.peak) s.peak=s.price;           // 只往上、不往下
+  if(!s.peak) s.peak=Math.max(s.cost,s.price);
+  const t=s.trail||0;
+  const trail=t>0?s.peak*(1-t/100):0;
+  const eff=Math.max(s.rstop||0,trail);         // 手動停損與追蹤停損取較高者
+  return {peak:s.peak,trail,eff,isTrail:trail>(s.rstop||0)};
+}
+
 /* ---- 已持有部位：未實現損益 + 移動停損提醒 ---- */
 function posCalc(){
   const s=S.mtk, el=document.getElementById("mtk-pos");
@@ -305,11 +314,19 @@ function posCalc(){
   let html="持有 "+qty+" 股　成本 "+fmt(cost)+"<br>";
   html+='未實現損益 <span class="rrbadge" style="background:'+tone+'">'
       +(pl>=0?"+":"")+Math.round(pl).toLocaleString()+"</span> ("+(plPct>=0?"+":"")+plPct.toFixed(1)+"%)<br>";
-  if(plPct>=10&&rstop<cost*1.05)
+  const ts=trailStop();
+  if(ts&&ts.trail>0){
+    html+='最高 '+fmt(Math.round(ts.peak))+'　追蹤停損 <b>'+fmt(Math.round(ts.eff))+'</b>'
+        +(ts.isTrail?'（已自動上移）':'（用你設的停損）')+'<br>';
+    const lock=Math.round((ts.eff-cost)*qty);
+    if(lock>0) html+='<span style="color:var(--down)">已鎖住至少 '+lock.toLocaleString()+' 元獲利</span><br>';
+  }
+  const effStop=ts?ts.eff:(rstop||0);
+  if(plPct>=10&&effStop<cost*1.05)
     html+='<span style="color:var(--watch)">▲ 獲利已逾 10%，建議把停損上移到 '+fmt(Math.round(cost*1.05))+'（鎖住 5% 獲利）</span>';
-  else if(plPct>=5&&rstop<cost)
+  else if(plPct>=5&&effStop<cost)
     html+='<span style="color:var(--watch)">▲ 獲利已逾 5%，建議把停損上移到成本價 '+fmt(cost)+'（先保本）</span>';
-  else if(rstop&&rstop>=cost)
+  else if(effStop&&effStop>=cost)
     html+='<span style="color:var(--sub)">停損 '+fmt(rstop)+' 已在成本之上，最差是保本出場。</span>';
   el.innerHTML=html;
 }
@@ -327,10 +344,13 @@ function actMTK(){
   if(s.cost&&s.qty){   // 已持有：指令改為出場管理
     const pl=Math.round((p-s.cost)*s.qty), pct=((p-s.cost)/s.cost)*100;
     const tag="未實現 "+(pl>=0?"+":"")+pl.toLocaleString()+" 元（"+(pct>=0?"+":"")+pct.toFixed(1)+"%）";
-    if(s.rstop&&p<=s.rstop){setAct("mtk","跌破停損 · 出場","現價 "+fmt(p)+" 已跌破停損 "+fmt(s.rstop)+"。"+tag+"。依計畫執行。","var(--act)");return;}
+    const ts=trailStop();
+    const eff=ts?ts.eff:(s.rstop||0);
+    if(eff&&p<=eff){setAct("mtk","跌破停損 · 出場","現價 "+fmt(p)+" 已跌破"+(ts&&ts.isTrail?"追蹤":"")+"停損 "+fmt(Math.round(eff))+"。"+tag+"。依計畫執行。","var(--act)");return;}
     if(s.rtgt&&p>=s.rtgt){setAct("mtk","到達目標 · 停利","現價 "+fmt(p)+" 已達目標 "+fmt(s.rtgt)+"。"+tag+"。可收單。","var(--down)");return;}
-    if(pct>=5&&s.rstop<s.cost){setAct("mtk","持有中 · 該把停損上移",tag+"。停損還在成本下方，建議上移到 "+fmt(s.cost)+" 先保本。","var(--watch)");return;}
-    setAct("mtk","持有中 · 續抱",tag+"。停損 "+fmt(s.rstop||0)+"、目標 "+fmt(s.rtgt||0)+"，到價再動作。","var(--sub)");return;
+    if(pct>=5&&eff<s.cost){setAct("mtk","持有中 · 該把停損上移",tag+"。有效停損 "+fmt(Math.round(eff))+" 還在成本下方，建議把停損拉到 "+fmt(s.cost)+" 先保本。","var(--watch)");return;}
+    const lock=ts?Math.round((eff-s.cost)*s.qty):0;
+    setAct("mtk","持有中 · 續抱",tag+"。"+(lock>0?"追蹤停損 "+fmt(Math.round(eff))+"，已鎖住 "+lock.toLocaleString()+" 元。":"停損 "+fmt(Math.round(eff))+"。")+"目標 "+fmt(s.rtgt||0)+"。","var(--sub)");return;
   }
   if(s.rstop&&p<=s.rstop){
     setAct("mtk","跌破停損 · 出場","現價 "+fmt(p)+" 已跌破你設的停損 "+fmt(s.rstop)+"。依計畫執行，不凹單。","var(--act)");return;}
@@ -405,14 +425,6 @@ function renderLog(k){
   }).join("");
 }
 
-/* ---- warnings ---- */
-function setWarn(k){
-  const el=document.getElementById(k+"-warn");
-  const s=S[k];
-  if(s.stop&&s.price&&s.price<=s.stop){
-    el.textContent="⚠ 已跌破停損價 $"+fmt(s.stop)+"，若持有請依紀律執行。";
-  }else{el.textContent="";}
-}
 
 /* ---- 風險報酬比 R/R + 停利 ---- */
 function rrCalc(k){
@@ -471,7 +483,6 @@ function refresh(){
 
   setChange("mtk-chg",m.price,m.prev);
   setChange("tsmc-chg",t.price,t.prev);
-  setWarn("mtk");setWarn("tsmc");
   rrCalc("mtk");
   posCalc();actMTK();actTSMC();
   refreshPlan();checkStale();
@@ -551,9 +562,9 @@ function todayStr(){
 /* ---- 自動帶入：把 S 的值寫回輸入框（不覆蓋正在編輯的欄位） ---- */
 function syncInputs(){
   const map={
-    "mtk-price":S.mtk.price,"mtk-prev":S.mtk.prev,"mtk-ma20":S.mtk.ma20,"mtk-bb":S.mtk.bb,"mtk-stop":S.mtk.stop,
-    "mtk-rbuy":S.mtk.rbuy,"mtk-rstop":S.mtk.rstop,"mtk-rtgt":S.mtk.rtgt,"mtk-trade":S.mtk.trade,"mtk-cost":S.mtk.cost,"mtk-qty":S.mtk.qty,
-    "tsmc-price":S.tsmc.price,"tsmc-prev":S.tsmc.prev,"tsmc-ma20":S.tsmc.ma20,"tsmc-ma60":S.tsmc.ma60,"tsmc-stop":S.tsmc.stop,
+    "mtk-price":S.mtk.price,"mtk-prev":S.mtk.prev,"mtk-ma20":S.mtk.ma20,"mtk-bb":S.mtk.bb,
+    "mtk-rbuy":S.mtk.rbuy,"mtk-rstop":S.mtk.rstop,"mtk-rtgt":S.mtk.rtgt,"mtk-trade":S.mtk.trade,"mtk-cost":S.mtk.cost,"mtk-trail":S.mtk.trail,"mtk-qty":S.mtk.qty,
+    "tsmc-price":S.tsmc.price,"tsmc-prev":S.tsmc.prev,"tsmc-ma20":S.tsmc.ma20,"tsmc-ma60":S.tsmc.ma60,
     "pl-budget":S.plan.budget,"pl-batches":S.plan.batches,"pl-start":S.plan.start,"pl-step":S.plan.step,"pl-vol":S.plan.vol,"updated":S.updated
   };
   for(const id in map){const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=map[id];}
@@ -586,9 +597,9 @@ function init(){
     bindNum(k+"-price",k+".price");
     bindNum(k+"-prev",k+".prev");
   });
-  bindNum("mtk-ma20","mtk.ma20");bindNum("mtk-bb","mtk.bb");bindNum("mtk-stop","mtk.stop");
-  bindNum("tsmc-ma20","tsmc.ma20");bindNum("tsmc-ma60","tsmc.ma60");bindNum("tsmc-stop","tsmc.stop");
-  bindNum("mtk-rbuy","mtk.rbuy");bindNum("mtk-rstop","mtk.rstop");bindNum("mtk-rtgt","mtk.rtgt");bindNum("mtk-trade","mtk.trade");bindNum("mtk-cost","mtk.cost");bindNum("mtk-qty","mtk.qty");
+  bindNum("mtk-ma20","mtk.ma20");bindNum("mtk-bb","mtk.bb");
+  bindNum("tsmc-ma20","tsmc.ma20");bindNum("tsmc-ma60","tsmc.ma60");
+  bindNum("mtk-rbuy","mtk.rbuy");bindNum("mtk-rstop","mtk.rstop");bindNum("mtk-rtgt","mtk.rtgt");bindNum("mtk-trade","mtk.trade");bindNum("mtk-cost","mtk.cost");bindNum("mtk-qty","mtk.qty");bindNum("mtk-trail","mtk.trail");
     bindNum("pl-budget","plan.budget");bindNum("pl-batches","plan.batches");
   bindNum("pl-start","plan.start");bindNum("pl-step","plan.step");bindNum("pl-vol","plan.vol");
 
@@ -603,12 +614,16 @@ function init(){
     if(window.__sugg>0){ S.plan.step=window.__sugg; save();syncInputs();refresh(); }
   });
 
+  document.getElementById("mtk-resetpeak").addEventListener("click",()=>{
+    S.mtk.peak=Math.max(S.mtk.cost||0,S.mtk.price||0); save();refresh();
+  });
+
   // R/R 快速帶入按鈕
   document.querySelectorAll("[data-fill]").forEach(b=>{
     b.addEventListener("click",()=>{
       const [k,what]=b.dataset.fill.split(":");
       if(what==="buy")S[k].rbuy=S[k].price;
-      if(what==="stop")S[k].rstop=S[k].stop;
+      if(what==="cost")S[k].rstop=S[k].cost;
       if(what==="ma")S[k].rtgt=S[k].ma20;
       save();syncInputs();refresh();
     });
